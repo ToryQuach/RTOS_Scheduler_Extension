@@ -1,19 +1,11 @@
-#include "scheduler.h"
+#include "edfScheduler.h"
+#include "edfReleaseManger.h"
+#include "edfConfig.h"
 #include "priorityQueue.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
 #include <stdint.h>
-
-/* --- CONSTANT --- */
-#define TASK_MAX  10U                   // The maximum amount of tasks
-#define JOB_MAX   10U                   // The maximum amount of jobs
-
-#define SCHEDULER_MEM_SIZE  2048UL      // The size of the memory allocated for the scheduler task
-#define DISPATCHER_MEM_SIZE 2048UL      // The size of the memory allocated for the dispathcer task
-
-#define SCHEDULER_PRIORITY  5           // Priority of the scheduler task
-#define DISPATCHER_PRIORITY 5           // Priority of the dispatcher task
 
 /* --- GLOBAL VARIABLES ---*/
 static EDFTask_t taskRegistry[TASK_MAX];                     // Store all of the task registered
@@ -22,16 +14,9 @@ static size_t taskCount = 0;                                 // Task registered 
 static EDFJob_t jobRegistry[JOB_MAX];                        // Store all of the job registered
 static size_t jobCount = 0;                                  // Job registered count
 
-static priorityQueue releaseQueue;                           // Sort the tasks by earliest release time
 static priorityQueue readyQueue;                             // Sort the jobs by earliest deadline
-
 static TaskHandle_t  schedulerTaskHandle    = NULL;          // Scheduler task's handle
-static TaskHandle_t  dispatcherTaskHandle   = NULL;          // Dispatcher task's handle
-
 static QueueHandle_t schedulerQueueHandle;                   // Store the events that are sent to the scheduler
-static QueueHandle_t dispatcherQueueHandle;                  // Store the events that are sent to the dispatcher
-
-static EDFJob_t      runningJob;                             // The currently running job
 
 /* --- STATIC FUNCTIONS --- */
 
@@ -49,10 +34,10 @@ static bool compareAbsoluteDeadline(EDFJob_t* job1, EDFJob_t* job2){
 // Event handler
 static void handleTaskRegistryRegistered(EDFEvent_t* event){
     // Add task to release queue
-    if (!PqAddItem(&releaseQueue, (EDFTask_t*)event->arg)) return ;
+    if (!EDFRegisterTask((EDFTask_t*)event->arg)) return ;
 }
 
-// RTOS task
+// RTOS tasks
 static void schedulerTask(void* arg){
     EDFEvent_t event;
     for (;;){
@@ -99,39 +84,23 @@ static void workerTask(void* arg){
 
 /* --- PUBLIC FUNCTIONS ---*/
 bool EDFSchedulerInit(void){
-    if (schedulerTaskHandle != NULL || dispatcherTaskHandle != NULL) return false; 
-
-    if (!PqInit(&releaseQueue, TASK_MAX, compareReleaseTime))
-        return false;
+    if (schedulerTaskHandle != NULL) return false; 
     
-    if (PqInit(&readyQueue, JOB_MAX, compareAbsoluteDeadline)){
-        PqDestroy(&releaseQueue);
-        return false;
-    }
+    if (PqInit(&readyQueue, JOB_MAX, compareAbsoluteDeadline)) return false;
 
     if (xTaskCreate(schedulerTask, "Scheduler", SCHEDULER_MEM_SIZE, NULL, SCHEDULER_PRIORITY, &schedulerTaskHandle) != pdPASS){
-        PqDestroy(&releaseQueue);
         PqDestroy(&readyQueue);
-        return false;
-    }
-    if (xTaskCreate(dispatcherTask, "Dispatcher", DISPATCHER_MEM_SIZE, NULL, DISPATCHER_PRIORITY, &dispatcherTaskHandle) != pdPASS){
-        PqDestroy(&releaseQueue);
-        PqDestroy(&readyQueue);
-        vTaskDelete(&schedulerTaskHandle);
         return false;
     }
 
     return true;
 }
 void EDFSchedulerDestroy(void){
-    PqDestroy(&releaseQueue);
     PqDestroy(&readyQueue);
 
     vTaskDelete(&schedulerTaskHandle);
-    vTaskDelete(&dispatcherTaskHandle);
 
     schedulerTaskHandle = NULL;
-    dispatcherTaskHandle = NULL;
 }
 bool EDFAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline_ms, uint32_t executionTime_ms, uint32_t intialDelay_ms, jobFunc callback){
     if (period_ms == 0 || relativeDeadline_ms == 0 || executionTime_ms == 0 || callback == NULL) return false;
