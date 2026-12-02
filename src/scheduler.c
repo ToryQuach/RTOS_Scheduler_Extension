@@ -3,13 +3,21 @@
 #include "freertos/FreeRTOS.h"
 #include <stdint.h>
 
-// typedefs
+#define RELEASE_MAX 10U
+#define READY_MAX   10U
 
+#define SCHEDULER_MEM_SIZE  2048UL
+#define DISPATCHER_MEM_SIZE 2048UL
+
+#define SCHEDULER_PRIORITY  5
+#define DISPATCHER_PRIORITY 5
+
+// typedefs
 
 // Structs
 struct task{
     uint32_t id;
-
+    
     // Relative time
     TickType_t period;
     TickType_t relativeDeadline;
@@ -17,10 +25,10 @@ struct task{
     
     // Absolute time
     TickType_t nextReleaseTime;
-
+    
+    TaskState state;
     TaskHandle_t handle;
 };
-
 struct job{
     // Parent task
     EDFTask_t* parent;
@@ -32,19 +40,74 @@ struct job{
 };
 
 // Enums
+enum task_state{
+    TASK_ACTIVE,
+    TASK_INACTIVE,
+    TASK_SUSPENDED
+};
 enum job_state{
-    WAITING,
-    READY,
-    RUNNING,
-    BLOCKED,
-    COMPLETED,
-    DEADLINE_MISSED
+    JOB_WAITING,
+    JOB_READY,
+    JOB_RUNNING,
+    JOB_BLOCKED,
+    JOB_COMPLETED,
+    JOB_DEADLINE_MISSED
 };
 
 // Global Variables
 static priorityQueue releaseQueue;
 static priorityQueue readyQueue;
+static TaskHandle_t schedulerTaskHandle = NULL;
+static TaskHandle_t dispatcherTaskHandle = NULL;
 
 // Static functions
+static bool compareReleaseTime(EDFTask_t* task1, EDFTask_t* task2){
+    return task1->nextReleaseTime < task2->nextReleaseTime;
+}
+static bool compareAbsoluteDeadline(EDFJob_t* job1, EDFJob_t* job2){
+    return job1->absoluteDeadline < job2->absoluteDeadline;
+}
+
+static void schedulerTask(void* arg){
+
+}
+static void dispatcherTask(void* arg){
+
+}
 
 // Public functions
+bool EDFSchedulerInit(void){
+    if (schedulerTaskHandle != NULL || dispatcherTaskHandle != NULL) return false; 
+
+    if (!PqInit(&releaseQueue, RELEASE_MAX, compareReleaseTime))
+        return false;
+        
+    if (PqInit(&readyQueue, READY_MAX, compareAbsoluteDeadline)){
+        PqDestroy(&releaseQueue);
+        return false;
+    }
+
+    if (xTaskCreate(schedulerTask, "Scheduler", SCHEDULER_MEM_SIZE, NULL, SCHEDULER_PRIORITY, &schedulerTaskHandle) != pdPASS){
+        PqDestroy(&releaseQueue);
+        PqDestroy(&readyQueue);
+        return false;
+    }
+    if (xTaskCreate(dispatcherTask, "Dispatcher", DISPATCHER_MEM_SIZE, NULL, DISPATCHER_PRIORITY, &dispatcherTaskHandle) != pdPASS){
+        PqDestroy(&releaseQueue);
+        PqDestroy(&readyQueue);
+        vTaskDelete(&schedulerTaskHandle);
+        return false;
+    }
+
+    return true;
+}
+void EDFSchedulerDestroy(void){
+    PqDestroy(&releaseQueue);
+    PqDestroy(&readyQueue);
+
+    vTaskDelete(&schedulerTaskHandle);
+    vTaskDelete(&dispatcherTaskHandle);
+
+    schedulerTaskHandle = NULL;
+    dispatcherTaskHandle = NULL;
+}
