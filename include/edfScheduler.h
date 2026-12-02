@@ -1,8 +1,6 @@
 #pragma once
 #include <stdint.h>
-
-// Function type
-typedef void (*jobFunc)(void*);
+#include "edfTypes.h"
 
 // Constructor and Destructor
 bool EDFSchedulerInit(void);
