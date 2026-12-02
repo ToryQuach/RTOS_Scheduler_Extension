@@ -178,23 +178,34 @@ bool EDFAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline_ms, u
     if (period_ms == 0 || relativeDeadline_ms == 0 || executionTime_ms == 0 || callback == NULL) return false;
     if (taskCount >= TASK_MAX) return false;
 
-    EDFTask_t* task = &taskRegistry[taskCount];
+    // Deal with pdMS_TO_TICKS rounding error
+    TickType_t period = pdMS_TO_TICKS(period_ms);
+    TickType_t relativeDeadline = pdMS_TO_TICKS(relativeDeadline_ms);
+    TickType_t executionTime = pdMS_TO_TICKS(executionTime_ms);
+    if (period == 0 || relativeDeadline == 0 || executionTime == 0) return false;
+
+    // Check for duplicated IDs
+    for (size_t i = 0; i < taskCount; ++i)
+        if (taskRegistry[i].id == id)
+            return false;
     
     // Intialize the new task
+    EDFTask_t* task = &taskRegistry[taskCount];
+    
     TickType_t now = xTaskGetTickCount();
     *task = (EDFTask_t){
         .id               = id,
 
-        .period           = pdMS_TO_TICKS(period_ms),
-        .relativeDeadline = pdMS_TO_TICKS(relativeDeadline_ms),
-        .executionTime    = pdMS_TO_TICKS(executionTime_ms),
+        .period           = period,
+        .relativeDeadline = relativeDeadline,
+        .executionTime    = executionTime,
         
         .nextReleaseTime  = now + pdMS_TO_TICKS(intialDelay_ms),
 
         .func             = callback,
         .handle           = NULL,
 
-        .state            = TASK_INACTIVE
+        .state            = TASK_ACTIVE
     };
 
     if (!PqAddItem(&readyQueue, task))
@@ -204,7 +215,10 @@ bool EDFAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline_ms, u
 
     // Send task registered event to the scheduler
     EDFEventType event = EDF_EVENT_TASK_REGISTERED;
-    xQueueSend(schedulerQueueHandle, &event, portMAX_DELAY);
+    if (xQueueSend(schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE){
+        configASSERT(0 && "EDF: Failed to send scheduler event");
+        return false;
+    }
 
     return true;
 }
