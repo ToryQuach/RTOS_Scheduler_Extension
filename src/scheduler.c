@@ -1,6 +1,10 @@
 #include "scheduler.h"
+#include "priorityQueue.h"
 #include "freertos/FreeRTOS.h"
-#include "stdint.h"
+#include <stdint.h>
+
+// typedefs
+
 
 // Structs
 struct task{
@@ -38,3 +42,9 @@ enum job_state{
 };
 
 // Global Variables
+static priorityQueue releaseQueue;
+static priorityQueue readyQueue;
+
+// Static functions
+
+// Public functions

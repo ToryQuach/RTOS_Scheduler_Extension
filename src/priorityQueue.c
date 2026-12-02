@@ -1,4 +1,5 @@
 #include "priorityQueue.h"
+#include "freertos/FreeRTOS.h"
 
 // Static functions
 static void heapifyUp(priorityQueue* queue){
@@ -42,6 +43,27 @@ static void heapifyDown(priorityQueue* queue){
 }
 
 // Public functions
+bool PqInit(priorityQueue* queue, size_t capacity, compareFunc compare){
+    if (capacity == 0 || compare == NULL) return false;
+
+    queue->item = pvPortMalloc(capacity * sizeof(void*));
+    if (queue->item == NULL) return false;
+
+    queue->size = 0;
+    queue->capacity = capacity;
+    queue->compare = compare;
+
+    return true;
+}
+void PqDestroy(priorityQueue* queue){
+    if (queue == NULL || queue->item == NULL) return;
+
+    vPortFree(queue->item);
+    queue->item = NULL;
+    queue->size = 0;
+    queue->capacity = 0;
+    queue->compare = NULL;
+}
 bool PqAddItem(priorityQueue* queue, const void* item){
     if (queue->size >= queue->capacity) return false;
 
