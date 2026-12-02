@@ -15,6 +15,35 @@
 #define SCHEDULER_PRIORITY  5           // Priority of the scheduler task
 #define DISPATCHER_PRIORITY 5           // Priority of the dispatcher task
 
+/* --- ENUMS ---*/
+
+// Events that scheduler handles
+typedef enum{
+    EDF_EVENT_JOB_RELEASED,
+    EDF_EVENT_JOB_COMPLETED,
+    EDF_EVENT_JOB_BLOCKED,
+    EDF_EVENT_JOB_UNBLOCKED,
+    EDF_EVENT_TASK_REGISTERED,
+    EDF_EVENT_TASK_REMOVED
+} EDFEventType;
+
+// States of a task
+typedef enum{
+    TASK_ACTIVE,
+    TASK_INACTIVE,
+    TASK_SUSPENDED
+} TaskState;
+
+// States of a job
+typedef enum{
+    JOB_WAITING,
+    JOB_READY,
+    JOB_RUNNING,
+    JOB_BLOCKED,
+    JOB_COMPLETED,
+    JOB_DEADLINE_MISSED
+} JobState;
+
 /* --- STRUCTS --- */
 
 // Task struct
@@ -46,38 +75,18 @@ typedef struct{
     JobState state;                     // Job's current state
 }EDFJob_t;
 
-/* --- ENUMS ---*/
-
-// Events that scheduler handles
-typedef enum{
-    EDF_EVENT_JOB_RELEASED,
-    EDF_EVENT_JOB_COMPLETED,
-    EDF_EVENT_JOB_BLOCKED,
-    EDF_EVENT_JOB_UNBLOCKED,
-    EDF_EVENT_TASK_REGISTERED,
-    EDF_EVENT_TASK_REMOVED
-} EDFEventType;
-
-// States of a task
-typedef enum{
-    TASK_ACTIVE,
-    TASK_INACTIVE,
-    TASK_SUSPENDED
-} TaskState;
-
-// States of a job
-typedef enum{
-    JOB_WAITING,
-    JOB_READY,
-    JOB_RUNNING,
-    JOB_BLOCKED,
-    JOB_COMPLETED,
-    JOB_DEADLINE_MISSED
-} JobState;
+// Event struct
+typedef struct{
+    EDFEventType event;                 // Event type
+    void* arg;                          // Additional information
+}EDFEvent_t;
 
 /* --- GLOBAL VARIABLES ---*/
 static EDFTask_t taskRegistry[TASK_MAX];                     // Store all of the task registered
 static size_t taskCount = 0;                                 // Task registered count
+
+static EDFJob_t jobRegistry[JOB_MAX];                        // Store all of the job registered
+static size_t jobCount = 0;                                  // Job registered count
 
 static priorityQueue releaseQueue;                           // Sort the tasks by earliest release time
 static priorityQueue readyQueue;                             // Sort the jobs by earliest deadline
@@ -100,27 +109,43 @@ static bool compareAbsoluteDeadline(EDFJob_t* job1, EDFJob_t* job2){
     return job1->absoluteDeadline < job2->absoluteDeadline;
 }
 
+// Helper functions
+
+
+// Event handler
+static void handleTaskRegistryRegistered(EDFEvent_t* event){
+    // Add task to release queue
+    if (!PqAddItem(&releaseQueue, (EDFTask_t*)event->arg)) return ;
+}
+
 // RTOS task
 static void schedulerTask(void* arg){
-    EDFEventType event;
+    EDFEvent_t event;
     for (;;){
         // Wait for events
         if (xQueueReceive(&schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE) continue;
 
         // Deal with events
-        switch (event){
+        switch (event.event){
             case EDF_EVENT_JOB_RELEASED:
                 break;
+
             case EDF_EVENT_JOB_COMPLETED:
                 break;
+
             case EDF_EVENT_JOB_BLOCKED:
                 break;
+
             case EDF_EVENT_JOB_UNBLOCKED:
                 break;
+
             case EDF_EVENT_TASK_REGISTERED:
+                handleTaskRegistryRegistered(&event);
                 break;
+
             case EDF_EVENT_TASK_REMOVED:
                 break;
+
             default:
                 break;
         }
@@ -179,9 +204,9 @@ bool EDFAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline_ms, u
     if (taskCount >= TASK_MAX) return false;
 
     // Deal with pdMS_TO_TICKS rounding error
-    TickType_t period = pdMS_TO_TICKS(period_ms);
+    TickType_t period           = pdMS_TO_TICKS(period_ms);
     TickType_t relativeDeadline = pdMS_TO_TICKS(relativeDeadline_ms);
-    TickType_t executionTime = pdMS_TO_TICKS(executionTime_ms);
+    TickType_t executionTime    = pdMS_TO_TICKS(executionTime_ms);
     if (period == 0 || relativeDeadline == 0 || executionTime == 0) return false;
 
     // Check for duplicated IDs
@@ -207,14 +232,14 @@ bool EDFAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline_ms, u
 
         .state            = TASK_ACTIVE
     };
-
-    if (!PqAddItem(&readyQueue, task))
-        return false;
     
     ++taskCount;
 
     // Send task registered event to the scheduler
-    EDFEventType event = EDF_EVENT_TASK_REGISTERED;
+    EDFEvent_t event = (EDFEvent_t){
+        .event = EDF_EVENT_TASK_REGISTERED,
+        .arg   = &task
+    };
     if (xQueueSend(schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE){
         configASSERT(0 && "EDF: Failed to send scheduler event");
         return false;
