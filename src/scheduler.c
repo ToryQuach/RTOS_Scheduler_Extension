@@ -1,6 +1,8 @@
 #include "scheduler.h"
 #include "priorityQueue.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/queue.h"
 #include <stdint.h>
 
 #define RELEASE_MAX 10U
@@ -40,6 +42,14 @@ struct job{
 };
 
 // Enums
+enum event_type{
+    EDF_EVENT_JOB_RELEASED,
+    EDF_EVENT_JOB_COMPLETED,
+    EDF_EVENT_JOB_BLOCKED,
+    EDF_EVENT_JOB_UNBLOCKED,
+    EDF_EVENT_TASK_REGISTERED,
+    EDF_EVENT_TASK_REMOVED
+};
 enum task_state{
     TASK_ACTIVE,
     TASK_INACTIVE,
@@ -57,8 +67,11 @@ enum job_state{
 // Global Variables
 static priorityQueue releaseQueue;
 static priorityQueue readyQueue;
-static TaskHandle_t schedulerTaskHandle = NULL;
-static TaskHandle_t dispatcherTaskHandle = NULL;
+static TaskHandle_t  schedulerTaskHandle    = NULL;
+static TaskHandle_t  dispatcherTaskHandle   = NULL;
+static QueueHandle_t schedulerQueueHandle;
+static QueueHandle_t dispatcherQueueHandle;
+static EDFJob_t      runningJob;
 
 // Static functions
 static bool compareReleaseTime(EDFTask_t* task1, EDFTask_t* task2){
@@ -69,10 +82,38 @@ static bool compareAbsoluteDeadline(EDFJob_t* job1, EDFJob_t* job2){
 }
 
 static void schedulerTask(void* arg){
+    EDFEventType event;
+    for (;;){
+        if (xQueueReceive(&schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE) continue;
 
+        switch (event){
+            case EDF_EVENT_JOB_RELEASED:
+                break;
+            case EDF_EVENT_JOB_COMPLETED:
+                break;
+            case EDF_EVENT_JOB_BLOCKED:
+                break;
+            case EDF_EVENT_JOB_UNBLOCKED:
+                break;
+            case EDF_EVENT_TASK_REGISTERED:
+                break;
+            case EDF_EVENT_TASK_REMOVED:
+                break;
+            default:
+                break;
+        }
+    }
 }
 static void dispatcherTask(void* arg){
+    for (;;){
 
+    }
+}
+static void workerTask(void* arg){
+    jobFunc func = (jobFunc)arg;
+    for (;;){
+        
+    }
 }
 
 // Public functions
