@@ -5,75 +5,94 @@
 #include "freertos/queue.h"
 #include <stdint.h>
 
-#define RELEASE_MAX 10U
-#define READY_MAX   10U
+/* --- CONSTANT --- */
+#define TASK_MAX  10U                   // The maximum amount of tasks
+#define JOB_MAX   10U                   // The maximum amount of jobs
 
-#define SCHEDULER_MEM_SIZE  2048UL
-#define DISPATCHER_MEM_SIZE 2048UL
+#define SCHEDULER_MEM_SIZE  2048UL      // The size of the memory allocated for the scheduler task
+#define DISPATCHER_MEM_SIZE 2048UL      // The size of the memory allocated for the dispathcer task
 
-#define SCHEDULER_PRIORITY  5
-#define DISPATCHER_PRIORITY 5
+#define SCHEDULER_PRIORITY  5           // Priority of the scheduler task
+#define DISPATCHER_PRIORITY 5           // Priority of the dispatcher task
 
-// typedefs
+/* --- STRUCTS --- */
 
-// Structs
-struct task{
-    uint32_t id;
+// Task struct
+typedef struct{
+    uint32_t id;                        // Task's ID
     
     // Relative time
-    TickType_t period;
-    TickType_t relativeDeadline;
-    TickType_t executionTime;
+    TickType_t period;                  // Task's period
+    TickType_t relativeDeadline;        // Task's relative deadline
+    TickType_t executionTime;           // Task's estimated execution time
     
     // Absolute time
-    TickType_t nextReleaseTime;
+    TickType_t nextReleaseTime;         // Next time that a job will be release
     
-    TaskState state;
-    TaskHandle_t handle;
-};
-struct job{
-    // Parent task
-    EDFTask_t* parent;
+    // For worker task
+    jobFunc func;                       // The function that will be use by worker task
+    TaskHandle_t handle;                // Worker task's handle
 
-    TickType_t absoluteDeadline;
-    TickType_t remainingExecutionTime;
+    TaskState state;                    // Task's current state
+}EDFTask_t;
 
-    JobState state;
-};
+// Job struct
+typedef struct{
+    EDFTask_t* parent;                  // Job's parent task
 
-// Enums
-enum event_type{
+    TickType_t absoluteDeadline;        // Job's absolute deadline
+    TickType_t remainingExecutionTime;  // Job's remaining execution time
+
+    JobState state;                     // Job's current state
+}EDFJob_t;
+
+/* --- ENUMS ---*/
+
+// Events that scheduler handles
+typedef enum{
     EDF_EVENT_JOB_RELEASED,
     EDF_EVENT_JOB_COMPLETED,
     EDF_EVENT_JOB_BLOCKED,
     EDF_EVENT_JOB_UNBLOCKED,
     EDF_EVENT_TASK_REGISTERED,
     EDF_EVENT_TASK_REMOVED
-};
-enum task_state{
+} EDFEventType;
+
+// States of a task
+typedef enum{
     TASK_ACTIVE,
     TASK_INACTIVE,
     TASK_SUSPENDED
-};
-enum job_state{
+} TaskState;
+
+// States of a job
+typedef enum{
     JOB_WAITING,
     JOB_READY,
     JOB_RUNNING,
     JOB_BLOCKED,
     JOB_COMPLETED,
     JOB_DEADLINE_MISSED
-};
+} JobState;
 
-// Global Variables
-static priorityQueue releaseQueue;
-static priorityQueue readyQueue;
-static TaskHandle_t  schedulerTaskHandle    = NULL;
-static TaskHandle_t  dispatcherTaskHandle   = NULL;
-static QueueHandle_t schedulerQueueHandle;
-static QueueHandle_t dispatcherQueueHandle;
-static EDFJob_t      runningJob;
+/* --- GLOBAL VARIABLES ---*/
+static EDFTask_t taskRegistry[TASK_MAX];                     // Store all of the task registered
+static size_t taskCount = 0;                                 // Task registered count
 
-// Static functions
+static priorityQueue releaseQueue;                           // Sort the tasks by earliest release time
+static priorityQueue readyQueue;                             // Sort the jobs by earliest deadline
+
+static TaskHandle_t  schedulerTaskHandle    = NULL;          // Scheduler task's handle
+static TaskHandle_t  dispatcherTaskHandle   = NULL;          // Dispatcher task's handle
+
+static QueueHandle_t schedulerQueueHandle;                   // Store the events that are sent to the scheduler
+static QueueHandle_t dispatcherQueueHandle;                  // Store the events that are sent to the dispatcher
+
+static EDFJob_t      runningJob;                             // The currently running job
+
+/* --- STATIC FUNCTIONS --- */
+
+// Comparing function for priority queue
 static bool compareReleaseTime(EDFTask_t* task1, EDFTask_t* task2){
     return task1->nextReleaseTime < task2->nextReleaseTime;
 }
@@ -81,11 +100,14 @@ static bool compareAbsoluteDeadline(EDFJob_t* job1, EDFJob_t* job2){
     return job1->absoluteDeadline < job2->absoluteDeadline;
 }
 
+// RTOS task
 static void schedulerTask(void* arg){
     EDFEventType event;
     for (;;){
+        // Wait for events
         if (xQueueReceive(&schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE) continue;
 
+        // Deal with events
         switch (event){
             case EDF_EVENT_JOB_RELEASED:
                 break;
@@ -110,20 +132,20 @@ static void dispatcherTask(void* arg){
     }
 }
 static void workerTask(void* arg){
-    jobFunc func = (jobFunc)arg;
+    EDFTask_t* task = (EDFTask_t*)arg;
     for (;;){
-        
+        // TODO 
     }
 }
 
-// Public functions
+/* --- PUBLIC FUNCTIONS ---*/
 bool EDFSchedulerInit(void){
     if (schedulerTaskHandle != NULL || dispatcherTaskHandle != NULL) return false; 
 
-    if (!PqInit(&releaseQueue, RELEASE_MAX, compareReleaseTime))
+    if (!PqInit(&releaseQueue, TASK_MAX, compareReleaseTime))
         return false;
-        
-    if (PqInit(&readyQueue, READY_MAX, compareAbsoluteDeadline)){
+    
+    if (PqInit(&readyQueue, JOB_MAX, compareAbsoluteDeadline)){
         PqDestroy(&releaseQueue);
         return false;
     }
@@ -151,4 +173,38 @@ void EDFSchedulerDestroy(void){
 
     schedulerTaskHandle = NULL;
     dispatcherTaskHandle = NULL;
+}
+bool EDFAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline_ms, uint32_t executionTime_ms, uint32_t intialDelay_ms, jobFunc callback){
+    if (period_ms == 0 || relativeDeadline_ms == 0 || executionTime_ms == 0 || callback == NULL) return false;
+    if (taskCount >= TASK_MAX) return false;
+
+    EDFTask_t* task = &taskRegistry[taskCount];
+    
+    // Intialize the new task
+    TickType_t now = xTaskGetTickCount();
+    *task = (EDFTask_t){
+        .id               = id,
+
+        .period           = pdMS_TO_TICKS(period_ms),
+        .relativeDeadline = pdMS_TO_TICKS(relativeDeadline_ms),
+        .executionTime    = pdMS_TO_TICKS(executionTime_ms),
+        
+        .nextReleaseTime  = now + pdMS_TO_TICKS(intialDelay_ms),
+
+        .func             = callback,
+        .handle           = NULL,
+
+        .state            = TASK_INACTIVE
+    };
+
+    if (!PqAddItem(&readyQueue, task))
+        return false;
+    
+    ++taskCount;
+
+    // Send task registered event to the scheduler
+    EDFEventType event = EDF_EVENT_TASK_REGISTERED;
+    xQueueSend(schedulerQueueHandle, &event, portMAX_DELAY);
+
+    return true;
 }
