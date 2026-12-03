@@ -88,18 +88,33 @@ bool EDFSchedulerInit(void){
     
     if (PqInit(&readyQueue, JOB_MAX, compareAbsoluteDeadline)) return false;
 
+    schedulerQueueHandle = xQueueCreate(SCHEDULER_QUEUE_LENGTH, sizeof(EDFEvent_t));
+    if (schedulerQueueHandle == NULL){
+        PqDestroy(&readyQueue);
+        return false;
+    }
+
     if (xTaskCreate(schedulerTask, "Scheduler", SCHEDULER_MEM_SIZE, NULL, SCHEDULER_PRIORITY, &schedulerTaskHandle) != pdPASS){
         PqDestroy(&readyQueue);
+        
+        vQueueDelete(schedulerQueueHandle);
+        schedulerQueueHandle = NULL;
+
         return false;
     }
 
     return true;
 }
 void EDFSchedulerDestroy(void){
+    // Destroy the ready queue
     PqDestroy(&readyQueue);
 
-    vTaskDelete(&schedulerTaskHandle);
+    // Destroy the event queue
+    vQueueDelete(schedulerQueueHandle);
+    schedulerQueueHandle = NULL;
 
+    // Delete the task 
+    vTaskDelete(&schedulerTaskHandle);
     schedulerTaskHandle = NULL;
 }
 bool EDFAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline_ms, uint32_t executionTime_ms, uint32_t intialDelay_ms, jobFunc callback){
