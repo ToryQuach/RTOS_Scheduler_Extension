@@ -8,12 +8,12 @@ typedef void (*jobFunc)(void);
 
 // Events that scheduler handles
 typedef enum{
-    EDF_EVENT_JOB_RELEASED,
-    EDF_EVENT_JOB_COMPLETED,
-    EDF_EVENT_JOB_BLOCKED,
-    EDF_EVENT_JOB_UNBLOCKED,
-    EDF_EVENT_TASK_REGISTERED,
-    EDF_EVENT_TASK_REMOVED
+    EVENT_JOB_RELEASED,
+    EVENT_JOB_COMPLETED,
+    EVENT_JOB_BLOCKED,
+    EVENT_JOB_UNBLOCKED,
+    EVENT_TASK_REGISTERED,
+    EVENT_TASK_REMOVED
 } EventType;
 
 // States of a task
@@ -24,13 +24,13 @@ typedef enum{
 } TaskState;
 
 // States of a job
-typedef enum{
-    JOB_WAITING,
-    JOB_READY,
-    JOB_RUNNING,
-    JOB_BLOCKED,
-    JOB_COMPLETED,
-    JOB_DEADLINE_MISSED
+typedef enum {
+    JOB_WAITING,          // Job created, waiting for its first dispatch
+    JOB_READY,            // Ready to execute, but not currently running
+    JOB_RUNNING,          // Currently executing
+    JOB_BLOCKED,          // Waiting for an external event/resource
+    JOB_COMPLETED,        // Execution finished
+    JOB_DEADLINE_MISSED   // Deadline was missed
 } JobState;
 
 /* --- STRUCTS --- */
@@ -55,8 +55,11 @@ typedef struct{
 
 // Job struct
 typedef struct{
+    uint32_t id;                        // Job's ID
+
     Task_t* parent;                     // Job's parent task
 
+    // Time related
     TickType_t absoluteDeadline;        // Job's absolute deadline
     TickType_t remainingExecutionTime;  // Job's remaining execution time
 

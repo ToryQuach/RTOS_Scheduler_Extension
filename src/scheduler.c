@@ -9,11 +9,12 @@
 #include <stdint.h>
 
 /* --- GLOBAL VARIABLES ---*/
-static Task_t taskRegistry[TASK_MAX];                        // Store all of the task registered
-static size_t taskCount = 0;                                 // Task registered count
+static Task_t        taskRegistry[TASK_MAX];                 // Store all of the task registered
+static size_t        taskCount = 0;                          // Task registered count
 
-static Job_t jobRegistry[JOB_MAX];                           // Store all of the job registered
-static size_t jobCount = 0;                                  // Job registered count
+static Job_t         jobRegistry[JOB_MAX];                   // Store all of the job registered
+static size_t        jobCount = 0;                           // Job registered count
+static uint32_t      nextJobId = 0;                          // ID for the next job
 
 static priorityQueue readyQueue;                             // Sort the jobs by earliest deadline
 static TaskHandle_t  schedulerTaskHandle    = NULL;          // Scheduler task's handle
@@ -51,24 +52,24 @@ static void schedulerTask(void* arg){
 
         // Deal with events
         switch (event.event){
-            case EDF_EVENT_JOB_RELEASED:
+            case EVENT_JOB_RELEASED:
                 handleJobReleased(&event);
                 break;
 
-            case EDF_EVENT_JOB_COMPLETED:
+            case EVENT_JOB_COMPLETED:
                 break;
 
-            case EDF_EVENT_JOB_BLOCKED:
+            case EVENT_JOB_BLOCKED:
                 break;
 
-            case EDF_EVENT_JOB_UNBLOCKED:
+            case EVENT_JOB_UNBLOCKED:
                 break;
 
-            case EDF_EVENT_TASK_REGISTERED:
+            case EVENT_TASK_REGISTERED:
                 handleTaskRegistryRegistered(&event);
                 break;
 
-            case EDF_EVENT_TASK_REMOVED:
+            case EVENT_TASK_REMOVED:
                 break;
 
             default:
@@ -146,45 +147,80 @@ bool schedulerAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline
     };
 
     // Send task registered event to the scheduler
-    return schedulerSendEvent(EDF_EVENT_TASK_REGISTERED, &task);
+    return schedulerSendEvent(EVENT_TASK_REGISTERED, &task);
 }
-bool schedulerAddJob(TickType_t absoluteDeadline, TickType_t executionTime){
-    // Check if exceed task max
-    if (taskCount >= TASK_MAX) return false;
+bool schedulerAddJob(TickType_t absoluteDeadline, TickType_t executionTime, jobFunc callback) {
+    if (callback == NULL) return false;
+    if (jobCount >= JOB_MAX) return false;
 
-    // Register new job
-    Job_t* job = &jobRegistry[jobCount++];
+    Job_t* job = &jobRegistry[jobCount];
 
+    // Initialize the job
     *job = (Job_t){
+        .id = nextJobId++,
+
         .parent = NULL,
 
         .absoluteDeadline = absoluteDeadline,
         .remainingExecutionTime = executionTime,
-        
-        .state = TASK_ACTIVE
+
+        .func = callback,
+        .handle = NULL,
+
+        .state = JOB_WAITING
     };
 
-    // Send job release event to the scheduler
-    return schedulerSendEvent(EDF_EVENT_JOB_RELEASED, job);
+    // Create worker task
+    if (!dispatcherCreateWorker(job))
+        return false;
+
+    // Register job
+    ++jobCount;
+
+    // Send job release event
+    if (!schedulerSendEvent(EVENT_JOB_RELEASED, job)) {
+        --jobCount;
+        dispatcherDestroyWorker(job);
+        return false;
+    }
+
+    return true;
 }
-bool schedulerAddJobFromTask(Task_t* parent, TickType_t absoluteDeadline, TickType_t remainingExecutionTime){
-    // Check if exceed task max
-    if (taskCount >= TASK_MAX) return false;
+bool schedulerAddJobFromTask(Task_t* parent, TickType_t absoluteDeadline, TickType_t remainingExecutionTime) {
+    if (parent == NULL) return false;
+    if (jobCount >= JOB_MAX) return false;
 
-    // Register new job
-    Job_t* job = &jobRegistry[jobCount++];
+    Job_t* job = &jobRegistry[jobCount];
 
+    // Initialize the job
     *job = (Job_t){
+        .id = nextJobId,
         .parent = parent,
 
         .absoluteDeadline = absoluteDeadline,
         .remainingExecutionTime = remainingExecutionTime,
-        
-        .state = TASK_ACTIVE
+
+        .func = parent->func,
+        .handle = NULL,
+
+        .state = JOB_WAITING
     };
 
-    // Send job release event to the scheduler
-    return schedulerSendEvent(EDF_EVENT_JOB_RELEASED, job);
+    // Create worker task
+    if (!dispatcherCreateWorker(job))
+        return false;
+
+    // Register job
+    ++nextJobId;
+
+    // Send job release event
+    if (!schedulerSendEvent(EVENT_JOB_RELEASED, job)) {
+        dispatcherDestroyWorker(job);
+        return false;
+    }
+
+    ++jobCount;
+    return true;
 }
 bool schedulerSendEvent(EventType event, void* arg){
     Event_t msg = (Event_t){
