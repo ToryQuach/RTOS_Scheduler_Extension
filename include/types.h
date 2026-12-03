@@ -25,12 +25,12 @@ typedef enum{
 
 // States of a job
 typedef enum {
-    JOB_WAITING,          // Job created, waiting for its first dispatch
-    JOB_READY,            // Ready to execute, but not currently running
-    JOB_RUNNING,          // Currently executing
-    JOB_BLOCKED,          // Waiting for an external event/resource
-    JOB_COMPLETED,        // Execution finished
-    JOB_DEADLINE_MISSED   // Deadline was missed
+    JOB_WAITING,                        // Job created, waiting for its first dispatch
+    JOB_READY,                          // Ready to execute, but not currently running
+    JOB_RUNNING,                        // Currently executing
+    JOB_BLOCKED,                        // Waiting for an external event/resource
+    JOB_COMPLETED,                      // Execution finished
+    JOB_DEADLINE_MISSED                 // Deadline was missed
 } JobState;
 
 /* --- STRUCTS --- */
