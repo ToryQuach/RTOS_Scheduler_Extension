@@ -1,5 +1,6 @@
 #include "edfScheduler.h"
 #include "edfReleaseManger.h"
+#include "dispatcher.h"
 #include "edfConfig.h"
 #include "priorityQueue.h"
 #include "freertos/FreeRTOS.h"
@@ -38,7 +39,7 @@ static void handleJobReleased(EDFEvent_t* event){
 }
 static void handleTaskRegistryRegistered(EDFEvent_t* event){
     // Add task to release queue
-    if (EDFRegisterTask((EDFTask_t*)event->arg)) return;
+    if (dispatcherRegisterTask((EDFTask_t*)event->arg)) return;
 }
 
 // RTOS tasks
@@ -142,20 +143,14 @@ bool EDFAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline_ms, u
         .func             = callback,
         .handle           = NULL,
 
-        .state            = TASK_ACTIVE
+        .state            = TASK_INACTIVE
     };
+
+    // Register job with dispatcher
+    dispatcherRegisterTask(task);
 
     // Send task registered event to the scheduler
-    EDFEvent_t event = (EDFEvent_t){
-        .event = EDF_EVENT_TASK_REGISTERED,
-        .arg   = &task
-    };
-    if (xQueueSend(schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE){
-        configASSERT(0 && "EDF: Failed to send scheduler event");
-        return false;
-    }
-
-    return true;
+    return EDFSendEvent(EDF_EVENT_TASK_REGISTERED, &task);
 }
 bool EDFReleaseJob(EDFTask_t* parent, TickType_t absoluteDeadline, TickType_t remainingExecutionTime){
     // Check if exceed task max
@@ -174,16 +169,7 @@ bool EDFReleaseJob(EDFTask_t* parent, TickType_t absoluteDeadline, TickType_t re
     };
 
     // Send job release event to the scheduler
-    EDFEvent_t event = (EDFEvent_t){
-        .event = EDF_EVENT_JOB_RELEASED,
-        .arg = job
-    };
-    if (xQueueSend(schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE){
-        configASSERT(0 && "EDF: Failed to send scheduler event");
-        return false;
-    }
-
-    return true;
+    return EDFSendEvent(EDF_EVENT_JOB_RELEASED, job);
 }
 bool EDFAddJob(TickType_t absoluteDeadline, TickType_t executionTime){
     // Check if exceed task max
@@ -202,9 +188,12 @@ bool EDFAddJob(TickType_t absoluteDeadline, TickType_t executionTime){
     };
 
     // Send job release event to the scheduler
-    EDFEvent_t event = (EDFEvent_t){
-        .event = EDF_EVENT_JOB_RELEASED,
-        .arg = job
+    return EDFSendEvent(EDF_EVENT_JOB_RELEASED, job);
+}
+bool EDFSendEvent(EDFEventType event, void* arg){
+    EDFEvent_t msg = (EDFEvent_t){
+        .event = event,
+        .arg = arg
     };
     if (xQueueSend(schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE){
         configASSERT(0 && "EDF: Failed to send scheduler event");

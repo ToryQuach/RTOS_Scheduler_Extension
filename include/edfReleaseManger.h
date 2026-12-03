@@ -7,4 +7,4 @@ bool EDFReleaseManagerInit(void);
 void EDFReleaseManagerDestroy(void);
 
 // APIs
-bool EDFRegisterTask(EDFTask_t* task);
+bool dispatcherRegisterTask(EDFTask_t* task);

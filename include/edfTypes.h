@@ -2,7 +2,7 @@
 #include "freertos/FreeRTOS.h"
 
 /* --- FUNCTIONS --- */
-typedef void (*jobFunc)(void*);
+typedef void (*jobFunc)(void);
 
 /* --- ENUMS ---*/
 

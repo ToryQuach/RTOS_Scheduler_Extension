@@ -76,7 +76,7 @@ void EDFReleaseManagerDestroy(void){
     releaseManagerTaskHandle = NULL;
 }
 
-bool EDFRegisterTask(EDFTask_t* task){
+bool dispatcherRegisterTask(EDFTask_t* task){
     if (task == NULL) return false;
 
     return (PqAddItem(&releaseQueue, task));
