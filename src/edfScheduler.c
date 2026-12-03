@@ -132,8 +132,8 @@ bool EDFAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline_ms, u
         if (taskRegistry[i].id == id)
             return false;
     
-    // Intialize the new task
-    EDFTask_t* task = &taskRegistry[taskCount];
+    // register new task
+    EDFTask_t* task = &taskRegistry[taskCount++];
     
     TickType_t now = xTaskGetTickCount();
     *task = (EDFTask_t){
@@ -150,8 +150,6 @@ bool EDFAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline_ms, u
 
         .state            = TASK_ACTIVE
     };
-    
-    ++taskCount;
 
     // Send task registered event to the scheduler
     EDFEvent_t event = (EDFEvent_t){
@@ -164,4 +162,35 @@ bool EDFAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline_ms, u
     }
 
     return true;
+}
+bool EDFReleaseJob(EDFTask_t* parent, TickType_t absoluteDeadline, TickType_t remainingExecutionTime){
+    // Check if exceed task max
+    if (taskCount >= TASK_MAX) return false;
+
+    // Register new job
+    EDFJob_t* job = &jobRegistry[jobCount++];
+
+    *job = (EDFJob_t){
+        .parent = parent,
+
+        .absoluteDeadline = absoluteDeadline,
+        .remainingExecutionTime = remainingExecutionTime,
+        
+        .state = TASK_ACTIVE
+    };
+
+    EDFEvent_t event = (EDFEvent_t){
+        .event = EDF_EVENT_JOB_RELEASED,
+        .arg = job
+    };
+    if (xQueueSend(schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE){
+        configASSERT(0 && "EDF: Failed to send scheduler event");
+        return false;
+    }
+
+    return true;
+}
+
+bool EDFAddJob(TickType_t absoluteDeadline, TickType_t executionTime){
+
 }
