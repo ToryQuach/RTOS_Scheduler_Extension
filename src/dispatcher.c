@@ -1,4 +1,5 @@
 #include "dispatcher.h"
+#include "scheduler.h"
 #include "config.h"
 
 /* --- GLOBAL VARIABLES --- */
@@ -9,15 +10,21 @@ static Job_t* runningJob = NULL;             // The currently running job
 // RTOS tasks
 static void workerTask(void* arg){
     Job_t* job = (Job_t*)arg;
-    for (;;){
-        // Wait for dispatcher notification
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    
+    // Wait for signal from dispatcher
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
-        // Execute job
-        job->parent->func();
+    // Execute job
+    job->func();
+    
+    // Update job state to be completed
+    job->state = JOB_COMPLETED;
 
-        // 
-    }
+    // Notify scheduler
+    schedulerSendEvent(EVENT_JOB_COMPLETED, job);
+
+    // Delete self
+    vTaskDelete(NULL);
 }
 
 /* --- PUBLIC FUNCTIONS ---*/
@@ -30,10 +37,42 @@ void dispatcherDestroy(void){
 }
 
 // APIs
-void dispatcherDispatch(Job_t* nextJob){
-    if (runningJob == nextJob) return false;
+bool dispatcherDispatch(Job_t* nextJob) {
+    // Same job is already running
+    if (runningJob == nextJob) return true;
 
-    
+    // Validate next job
+    if (nextJob != NULL) {
+        if (nextJob->handle == NULL) return false;
+
+        if (nextJob->state != JOB_WAITING &&
+            nextJob->state != JOB_READY)
+            return false;
+    }
+
+    // Suspend currently running worker
+    if (runningJob != NULL) {
+        if (runningJob->state == JOB_RUNNING) {
+            vTaskSuspend(runningJob->handle);
+            runningJob->state = JOB_READY;
+        }
+
+        runningJob = NULL;
+    }
+
+    // No job to dispatch
+    if (nextJob == NULL) return true;
+
+    // Dispatch next worker
+    if (nextJob->state == JOB_WAITING)
+        xTaskNotifyGive(nextJob->handle);
+    else
+        vTaskResume(nextJob->handle);
+
+    nextJob->state = JOB_RUNNING;
+    runningJob = nextJob;
+
+    return true;
 }
 bool dispatcherCreateWorker(Job_t* job){
     // Name for worker task
@@ -46,7 +85,10 @@ bool dispatcherCreateWorker(Job_t* job){
 
     return true;
 }
-void dispatcherDestroyWorker(Job_t* job){
+void dispatcherDestroyWorker(Job_t* job) {
+    if (job == NULL || job->handle == NULL)
+        return;
+
     vTaskDelete(job->handle);
     job->handle = NULL;
 }

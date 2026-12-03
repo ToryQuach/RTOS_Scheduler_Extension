@@ -7,7 +7,7 @@ bool dispatcherInit(void);
 void dispatcherDestroy(void);
 
 /* --- APIs ---*/
-void dispatcherDispatch(Job_t* nextJob);                // dispatch job to ready queue
+bool dispatcherDispatch(Job_t* nextJob);                // dispatch job to ready queue
 
 bool dispatcherCreateWorker(Job_t* job);                // create a worker task for the job
 
