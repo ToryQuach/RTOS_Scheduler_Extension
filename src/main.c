@@ -1,1 +1,3 @@
-void app_main() {}
+#ifndef UNIT_TEST
+void app_main(void) {}
+#endif

@@ -14,6 +14,8 @@ static void heapifyUp(priorityQueue* queue){
         void* temp = queue->item[cur];
         queue->item[cur] = queue->item[parent];
         queue->item[parent] = temp;
+
+        cur = parent;
     }
 }
 static void heapifyDown(priorityQueue* queue){
@@ -44,11 +46,19 @@ static void heapifyDown(priorityQueue* queue){
 
 // Public functions
 bool PqInit(priorityQueue* queue, size_t capacity, compareFunc compare){
-    if (capacity == 0 || compare == NULL) return false;
+    if (capacity == 0 || capacity == 0 || compare == NULL) return false;
 
+    // Pre init the queue
+    queue->item = NULL;
+    queue->size = 0;
+    queue->capacity = 0;
+    queue->compare = NULL;
+
+    // Allocate memory for queue
     queue->item = pvPortMalloc(capacity * sizeof(void*));
     if (queue->item == NULL) return false;
 
+    // Post init the queue
     queue->size = 0;
     queue->capacity = capacity;
     queue->compare = compare;
@@ -76,10 +86,10 @@ bool PqAddItem(priorityQueue* queue, void* item){
 void* PqPeek(priorityQueue* queue){
     if (PqIsEmpty(queue)) return NULL;
 
-    return queue->item[queue->size];
+    return queue->item[0];
 }
 void* PqPop(priorityQueue* queue){
-    if (PqIsEmpty(queue)) return NULL;
+    if (queue == NULL || PqIsEmpty(queue)) return NULL;
 
     void* temp = queue->item[0];
     queue->item[0] = queue->item[--queue->size];

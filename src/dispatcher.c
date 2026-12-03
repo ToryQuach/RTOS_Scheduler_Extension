@@ -1,6 +1,7 @@
 #include "dispatcher.h"
 #include "scheduler.h"
 #include "config.h"
+#include <stdio.h>
 
 /* --- GLOBAL VARIABLES --- */
 static Job_t* runningJob = NULL;             // The currently running job
