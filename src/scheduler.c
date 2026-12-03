@@ -38,9 +38,21 @@ static void handleJobReleased(Event_t* event){
     // Add job to release queue
     if (PqAddItem(&readyQueue, (Job_t*)event->arg)) return;
 }
+static void handleJobCompleted(Event_t* event){
+
+}
+static void handleJobBlocked(Event_t* event){
+
+}
+static void handleJobUnblocked(Event_t* event){
+
+}
 static void handleTaskRegistryRegistered(Event_t* event){
     // Add task to release queue
     if (dispatcherRegisterTask((Task_t*)event->arg)) return;
+}
+static void handleTaskRemoved(Event_t* event){
+
 }
 
 // RTOS tasks
@@ -57,12 +69,15 @@ static void schedulerTask(void* arg){
                 break;
 
             case EVENT_JOB_COMPLETED:
+                handleJobCompleted(&event);
                 break;
 
             case EVENT_JOB_BLOCKED:
+                handleJobBlocked(&event);
                 break;
 
             case EVENT_JOB_UNBLOCKED:
+                handleJobUnblocked(&event);
                 break;
 
             case EVENT_TASK_REGISTERED:
@@ -70,11 +85,16 @@ static void schedulerTask(void* arg){
                 break;
 
             case EVENT_TASK_REMOVED:
+                handleTaskRemoved(&event);
                 break;
 
             default:
                 break;
         }
+
+        // Reevaluate scheduling decision after each event happens
+        Job_t* nextJob = PqPeek(&readyQueue);
+        dispatcherDispatch(nextJob);
     }
 }
 
