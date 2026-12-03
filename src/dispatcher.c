@@ -1,15 +1,14 @@
 #include "dispatcher.h"
-#include "edfTypes.h"
-#include "edfConfig.h"
+#include "config.h"
 
 /* --- GLOBAL VARIABLES --- */
-static EDFJob_t* runningJob = NULL;             // The currently running job
+static Job_t* runningJob = NULL;             // The currently running job
 
 /* --- STATIC FUNCTIONS*/
 
 // RTOS tasks
 static void workerTask(void* arg){
-    EDFJob_t* job = (EDFJob_t*)arg;
+    Job_t* job = (Job_t*)arg;
     for (;;){
         // Wait for dispatcher notification
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
@@ -27,7 +26,7 @@ bool dispatcherInit(void);
 void dispatcherDestroy(void);
 
 // APIs
-bool dispatcherRegisterTask(EDFTask_t* task){
+bool dispatcherRegisterTask(Task_t* task){
     if (task == NULL || task->handle != NULL) return false;
 
     // Create worker task name
@@ -42,10 +41,10 @@ bool dispatcherRegisterTask(EDFTask_t* task){
 
     return true;
 }
-bool dispatcherRemoveTask(EDFTask_t* task){
+bool dispatcherRemoveTask(Task_t* task){
 
 }
-void dispatcherDispatch(EDFJob_t* nextJob){
+void dispatcherDispatch(Job_t* nextJob){
     if (runningJob == nextJob) return false;
 
     

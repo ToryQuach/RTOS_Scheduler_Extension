@@ -1,11 +1,13 @@
 #pragma once
 
+#include "types.h"
+
 // Constructor and Destructor
 bool dispatcherInit(void);
 void dispatcherDestroy(void);
 
 // APIs
-bool dispatcherRegisterTask(EDFTask_t* task);
-bool dispatcherRemoveTask(EDFTask_t* task);
+bool dispatcherRegisterTask(Task_t* task);
+bool dispatcherRemoveTask(Task_t* task);
 
-void dispatcherDispatch(EDFJob_t* nextJob);
+void dispatcherDispatch(Job_t* nextJob);

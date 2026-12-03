@@ -1,6 +1,6 @@
-#include "edfReleaseManger.h"
-#include "edfScheduler.h"
-#include "edfConfig.h"
+#include "releaseManager.h"
+#include "scheduler.h"
+#include "config.h"
 #include "priorityQueue.h"
 
 /* --- GLOBAL VARIABLES --- */
@@ -10,7 +10,7 @@ static uint32_t      missedReleases           = 0;           // Count the amount
 
 /* --- STATIC FUNCTIONS ---*/
 // Helpers
-static bool compareReleaseTime(EDFTask_t* task1, EDFTask_t* task2){
+static bool compareReleaseTime(Task_t* task1, Task_t* task2){
     return task1->nextReleaseTime < task2->nextReleaseTime;
 }
 
@@ -18,7 +18,7 @@ static bool compareReleaseTime(EDFTask_t* task1, EDFTask_t* task2){
 static void releaseManagerTask(void* arg){
     for (;;){
         // Peek the next task
-        EDFTask_t* task = PqPeek(&releaseQueue);
+        Task_t* task = PqPeek(&releaseQueue);
         
         // If there is no task registered
         if (task == NULL){
@@ -37,7 +37,7 @@ static void releaseManagerTask(void* arg){
         }
 
         // Release job
-        if (!EDFReleaseJob(task, task->nextReleaseTime + task->relativeDeadline, task->executionTime))
+        if (!schedulerAddJobFromTask(task, task->nextReleaseTime + task->relativeDeadline, task->executionTime))
             ++missedReleases;
 
         // Remove task from queue
@@ -75,9 +75,8 @@ void EDFReleaseManagerDestroy(void){
     vTaskDelete(&releaseManagerTask);
     releaseManagerTaskHandle = NULL;
 }
-
-bool dispatcherRegisterTask(EDFTask_t* task){
+bool dispatcherRegisterTask(Task_t* task){
     if (task == NULL) return false;
 
-    return (PqAddItem(&releaseQueue, task));
+    return PqAddItem(&releaseQueue, task);
 }

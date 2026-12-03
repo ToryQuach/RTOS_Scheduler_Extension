@@ -14,7 +14,7 @@ typedef enum{
     EDF_EVENT_JOB_UNBLOCKED,
     EDF_EVENT_TASK_REGISTERED,
     EDF_EVENT_TASK_REMOVED
-} EDFEventType;
+} EventType;
 
 // States of a task
 typedef enum{
@@ -49,23 +49,26 @@ typedef struct{
     
     // For worker task
     jobFunc func;                       // The function that will be use by worker task
-    TaskHandle_t handle;                // Worker task's handle
 
     TaskState state;                    // Task's current state
-}EDFTask_t;
+}Task_t;
 
 // Job struct
 typedef struct{
-    EDFTask_t* parent;                  // Job's parent task
+    Task_t* parent;                  // Job's parent task
 
     TickType_t absoluteDeadline;        // Job's absolute deadline
     TickType_t remainingExecutionTime;  // Job's remaining execution time
 
+    // For worker task
+    jobFunc func;                       // The function that will be use by worker task
+    TaskHandle_t handle;                // Worker task's handle
+
     JobState state;                     // Job's current state
-}EDFJob_t;
+}Job_t;
 
 // Event struct
 typedef struct{
-    EDFEventType event;                 // Event type
+    EventType event;                 // Event type
     void* arg;                          // Additional information
-}EDFEvent_t;
+}Event_t;
