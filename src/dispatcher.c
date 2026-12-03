@@ -30,10 +30,10 @@ static void workerTask(void* arg){
 /* --- PUBLIC FUNCTIONS ---*/
 // Constructor and Destructor
 bool dispatcherInit(void){
-
+    return false;
 }
 void dispatcherDestroy(void){
-    
+    return;   
 }
 
 // APIs

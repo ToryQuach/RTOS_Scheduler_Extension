@@ -30,9 +30,9 @@ static void heapifyDown(priorityQueue* queue){
             smallest = left;
             
         if (right < queue->size && queue->compare(queue->item[right], queue->item[smallest]))
-            smallest = left;
+            smallest = right;
         
-        if (smallest == cur);
+        if (smallest == cur) break;
 
         void* temp = queue->item[cur];
         queue->item[cur] = queue->item[smallest];
@@ -64,7 +64,7 @@ void PqDestroy(priorityQueue* queue){
     queue->capacity = 0;
     queue->compare = NULL;
 }
-bool PqAddItem(priorityQueue* queue, const void* item){
+bool PqAddItem(priorityQueue* queue, void* item){
     if (queue->size >= queue->capacity) return false;
 
     queue->item[queue->size++] = item;

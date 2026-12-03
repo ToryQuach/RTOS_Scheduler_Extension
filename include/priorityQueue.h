@@ -3,7 +3,7 @@
 #include <stdbool.h>
 
 /* --- Func --- */
-typedef bool (*compareFunc) (const void*, const void*);     // Function that use to order the items
+typedef bool (*compareFunc) (void*, void*);                 // Function that use to order the items
 
 /* --- Structs --- */
 typedef struct{
@@ -19,7 +19,7 @@ bool PqInit(priorityQueue* queue, size_t capacity, compareFunc compare);
 void PqDestroy(priorityQueue* queue);
 
 /* --- APIs ---*/
-bool PqAddItem(priorityQueue* queue, const void* item);     // Add item to queue
+bool PqAddItem(priorityQueue* queue, void* item);           // Add item to queue
 
 void* PqPeek(priorityQueue* queue);                         // Peek the top of queue
 

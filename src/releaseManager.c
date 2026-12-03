@@ -10,8 +10,8 @@ static uint32_t      missedReleases           = 0;           // Count the amount
 
 /* --- STATIC FUNCTIONS ---*/
 // Helpers
-static bool compareReleaseTime(Task_t* task1, Task_t* task2){
-    return task1->nextReleaseTime < task2->nextReleaseTime;
+static bool compareReleaseTime(void* task1, void* task2){
+    return ((Task_t*)task1)->nextReleaseTime < ((Task_t*)task2)->nextReleaseTime;
 }
 
 // RTOS task
@@ -72,7 +72,7 @@ void EDFReleaseManagerDestroy(void){
     PqDestroy(&releaseQueue);
 
     // Delete the task
-    vTaskDelete(&releaseManagerTask);
+    vTaskDelete(releaseManagerTaskHandle);
     releaseManagerTaskHandle = NULL;
 }
 bool dispatcherRegisterTask(Task_t* task){

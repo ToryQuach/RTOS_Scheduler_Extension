@@ -23,11 +23,8 @@ static QueueHandle_t schedulerQueueHandle;                   // Store the events
 /* --- STATIC FUNCTIONS --- */
 
 // Comparing function for priority queue
-static bool compareReleaseTime(Task_t* task1, Task_t* task2){
-    return task1->nextReleaseTime < task2->nextReleaseTime;
-}
-static bool compareAbsoluteDeadline(Job_t* job1, Job_t* job2){
-    return job1->absoluteDeadline < job2->absoluteDeadline;
+static bool compareAbsoluteDeadline(void* job1, void* job2){
+    return ((Job_t*)job1)->absoluteDeadline < ((Job_t*)job2)->absoluteDeadline;
 }
 
 // Helper functions
@@ -60,7 +57,7 @@ static void schedulerTask(void* arg){
     Event_t event;
     for (;;){
         // Wait for events
-        if (xQueueReceive(&schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE) continue;
+        if (xQueueReceive(schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE) continue;
 
         // Deal with events
         switch (event.event){
@@ -130,7 +127,7 @@ void schedulerDestroy(void){
     schedulerQueueHandle = NULL;
 
     // Delete the task 
-    vTaskDelete(&schedulerTaskHandle);
+    vTaskDelete(schedulerTaskHandle);
     schedulerTaskHandle = NULL;
 }
 bool schedulerAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline_ms, uint32_t executionTime_ms, uint32_t intialDelay_ms, jobFunc callback){
@@ -247,7 +244,7 @@ bool schedulerSendEvent(EventType event, void* arg){
         .event = event,
         .arg = arg
     };
-    if (xQueueSend(schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE){
+    if (xQueueSend(schedulerQueueHandle, &msg, portMAX_DELAY) != pdTRUE){
         configASSERT(0 && "EDF: Failed to send scheduler event");
         return false;
     }
