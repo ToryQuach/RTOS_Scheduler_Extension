@@ -32,9 +32,13 @@ static bool compareAbsoluteDeadline(EDFJob_t* job1, EDFJob_t* job2){
 
 
 // Event handler
+static void handleJobReleased(EDFEvent_t* event){
+    // Add job to release queue
+    if (PqAddItem(&readyQueue, (EDFJob_t*)event->arg)) return;
+}
 static void handleTaskRegistryRegistered(EDFEvent_t* event){
     // Add task to release queue
-    if (!EDFRegisterTask((EDFTask_t*)event->arg)) return ;
+    if (EDFRegisterTask((EDFTask_t*)event->arg)) return;
 }
 
 // RTOS tasks
@@ -47,6 +51,7 @@ static void schedulerTask(void* arg){
         // Deal with events
         switch (event.event){
             case EDF_EVENT_JOB_RELEASED:
+                handleJobReleased(&event);
                 break;
 
             case EDF_EVENT_JOB_COMPLETED:
@@ -68,17 +73,6 @@ static void schedulerTask(void* arg){
             default:
                 break;
         }
-    }
-}
-static void dispatcherTask(void* arg){
-    for (;;){
-
-    }
-}
-static void workerTask(void* arg){
-    EDFTask_t* task = (EDFTask_t*)arg;
-    for (;;){
-        // TODO 
     }
 }
 
@@ -179,6 +173,7 @@ bool EDFReleaseJob(EDFTask_t* parent, TickType_t absoluteDeadline, TickType_t re
         .state = TASK_ACTIVE
     };
 
+    // Send job release event to the scheduler
     EDFEvent_t event = (EDFEvent_t){
         .event = EDF_EVENT_JOB_RELEASED,
         .arg = job
@@ -190,7 +185,31 @@ bool EDFReleaseJob(EDFTask_t* parent, TickType_t absoluteDeadline, TickType_t re
 
     return true;
 }
-
 bool EDFAddJob(TickType_t absoluteDeadline, TickType_t executionTime){
+    // Check if exceed task max
+    if (taskCount >= TASK_MAX) return false;
 
+    // Register new job
+    EDFJob_t* job = &jobRegistry[jobCount++];
+
+    *job = (EDFJob_t){
+        .parent = NULL,
+
+        .absoluteDeadline = absoluteDeadline,
+        .remainingExecutionTime = executionTime,
+        
+        .state = TASK_ACTIVE
+    };
+
+    // Send job release event to the scheduler
+    EDFEvent_t event = (EDFEvent_t){
+        .event = EDF_EVENT_JOB_RELEASED,
+        .arg = job
+    };
+    if (xQueueSend(schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE){
+        configASSERT(0 && "EDF: Failed to send scheduler event");
+        return false;
+    }
+
+    return true;
 }
