@@ -55,7 +55,7 @@ typedef struct{
 
 // Job struct
 typedef struct{
-    Task_t* parent;                  // Job's parent task
+    Task_t* parent;                     // Job's parent task
 
     TickType_t absoluteDeadline;        // Job's absolute deadline
     TickType_t remainingExecutionTime;  // Job's remaining execution time
@@ -69,6 +69,6 @@ typedef struct{
 
 // Event struct
 typedef struct{
-    EventType event;                 // Event type
+    EventType event;                    // Event type
     void* arg;                          // Additional information
 }Event_t;

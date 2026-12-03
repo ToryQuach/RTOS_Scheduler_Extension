@@ -26,24 +26,6 @@ bool dispatcherInit(void);
 void dispatcherDestroy(void);
 
 // APIs
-bool dispatcherRegisterTask(Task_t* task){
-    if (task == NULL || task->handle != NULL) return false;
-
-    // Create worker task name
-    char taskName[configMAX_TASK_NAME_LEN];
-    snprintf(taskName, sizeof(taskName), "EDF_%lu", (unsigned long)task->id);
-
-    // Create worker task
-    if (xTaskCreate(workerTask, taskName, WORKER_MEM_SIZE, task, WORKER_PRIORITY, &task->handle) != pdPASS){
-        task->handle = NULL;
-        return false;
-    }
-
-    return true;
-}
-bool dispatcherRemoveTask(Task_t* task){
-
-}
 void dispatcherDispatch(Job_t* nextJob){
     if (runningJob == nextJob) return false;
 

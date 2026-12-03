@@ -9,10 +9,10 @@
 #include <stdint.h>
 
 /* --- GLOBAL VARIABLES ---*/
-static Task_t taskRegistry[TASK_MAX];                     // Store all of the task registered
+static Task_t taskRegistry[TASK_MAX];                        // Store all of the task registered
 static size_t taskCount = 0;                                 // Task registered count
 
-static Job_t jobRegistry[JOB_MAX];                        // Store all of the job registered
+static Job_t jobRegistry[JOB_MAX];                           // Store all of the job registered
 static size_t jobCount = 0;                                  // Job registered count
 
 static priorityQueue readyQueue;                             // Sort the jobs by earliest deadline

@@ -15,8 +15,8 @@ bool schedulerAddTask(uint32_t id, uint32_t period_ms,                          
 
 bool schedulerAddJob(TickType_t absoluteDeadline, TickType_t executionTime);           // Add job  (Aperiodic job)
 
-bool schedulerAddJobFromTask(Task_t* parent, TickType_t absoluteDeadline,           // Add job from task
+bool schedulerAddJobFromTask(Task_t* parent, TickType_t absoluteDeadline,              // Add job from task
                     TickType_t remainingExecutionTime);
 
-bool schedulerSendEvent(EventType event, void* arg);                                // Send event to scheduler
+bool schedulerSendEvent(EventType event, void* arg);                                   // Send event to scheduler
 
