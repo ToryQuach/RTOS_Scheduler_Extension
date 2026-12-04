@@ -9,8 +9,8 @@
 ## Implementation plan:
 - [x] The base scheduling system
 - [x] Earliest Deadline First   (EDF)
-- [ ] Constant Bandwidth Server (CBS)
 - [ ] Stack Resource Policy     (SRP)
+- [ ] Constant Bandwidth Server (CBS)
 - [ ] Multiprocessor Support
 
 ## Project log:
