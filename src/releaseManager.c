@@ -78,5 +78,8 @@ void releaseManagerDestroy(void){
 bool dispatcherRegisterTask(Task_t* task){
     if (task == NULL) return false;
 
+    // Notify release manager task
+    xTaskNotifyGive(releaseManagerTaskHandle);
+
     return PqAddItem(&releaseQueue, task);
 }

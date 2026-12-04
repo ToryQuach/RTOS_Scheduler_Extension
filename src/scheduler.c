@@ -6,11 +6,14 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
+#include "esp_log.h"
 #include <stdint.h>
 #include <string.h>
-
+#include <stdio.h>
 
 /* --- GLOBAL VARIABLES ---*/
+static const char *TAG = "SCHEDULER";
+
 static Task_t        taskRegistry[TASK_MAX];                 // Store all of the task registered
 static size_t        taskCount = 0;                          // Task registered count
 
@@ -44,6 +47,17 @@ static bool arrayDeleteItem(void* arr, size_t itemSize, size_t index, size_t* ar
 
     --(*arrCount);
     return true;
+}
+static const char* getEventName(EventType type) {
+    switch (type) {
+        case EVENT_JOB_RELEASED:    return "JOB_RELEASED";
+        case EVENT_JOB_COMPLETED:   return "JOB_COMPLETED";
+        case EVENT_JOB_BLOCKED:     return "JOB_BLOCKED";
+        case EVENT_JOB_UNBLOCKED:   return "JOB_UNBLOCKED";
+        case EVENT_TASK_REGISTERED: return "TASK_REGISTERED";
+        case EVENT_TASK_REMOVED:    return "TASK_REMOVED";
+        default:                    return "UNKNOWN";
+    }
 }
 
 // Event handler
@@ -86,6 +100,8 @@ static void schedulerTask(void* arg){
     for (;;){
         // Wait for events
         if (xQueueReceive(schedulerQueueHandle, &event, portMAX_DELAY) != pdTRUE) continue;
+
+        ESP_LOGI(TAG, "Received evet: %s", getEventName(event.event));
 
         // Deal with events
         switch (event.event){
@@ -188,7 +204,7 @@ void schedulerDestroy(void)
     }
 
     // Destroy the release manager
-    EDFReleaseManagerDestroy();
+    releaseManagerDestroy();
 
     // Destroy all worker tasks
     for (size_t i = 0; i < jobCount; ++i) {
@@ -240,7 +256,7 @@ bool schedulerAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline
     };
 
     // Send task registered event to the scheduler
-    return schedulerSendEvent(EVENT_TASK_REGISTERED, &task);
+    return schedulerSendEvent(EVENT_TASK_REGISTERED, task);
 }
 bool schedulerAddJob(TickType_t absoluteDeadline, TickType_t executionTime, jobFunc callback) {
     if (callback == NULL) return false;
