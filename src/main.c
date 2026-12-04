@@ -10,6 +10,10 @@ void callback(void) {
     ESP_LOGI(TAG, "Hello");
 }
 
+void callback2(void) {
+    ESP_LOGI(TAG, "Goodbye");
+}
+
 void app_main(void) {
     ESP_LOGI(TAG, "Starting application");
 
@@ -20,7 +24,12 @@ void app_main(void) {
 
     ESP_LOGI(TAG, "Scheduler initialized");
 
-    if (!schedulerAddTask(1, 200, 50, 30, 0, callback)) {
+    if (!schedulerAddTask(1, 250, 50, 30, 0, callback)) {
+        ESP_LOGE(TAG, "Failed to register task");
+        return;
+    }
+
+    if (!schedulerAddTask(2, 200, 30, 30, 0, callback2)) {
         ESP_LOGE(TAG, "Failed to register task");
         return;
     }
