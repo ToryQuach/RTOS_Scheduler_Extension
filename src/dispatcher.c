@@ -100,3 +100,6 @@ void dispatcherDestroyWorker(Job_t* job) {
     vTaskDelete(job->handle);
     job->handle = NULL;
 }
+void dispatcherClearRunningJob(void){
+    runningJob = NULL;
+}

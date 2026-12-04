@@ -63,6 +63,8 @@ static void handleJobCompleted(Event_t* event){
         arrayDeleteItem(jobRegistry, sizeof(Job_t), i, &jobCount);
         break;
     }
+
+    dispatcherClearRunningJob();
 }
 static void handleJobBlocked(Event_t* event){
     // TODO

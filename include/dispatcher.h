@@ -12,3 +12,5 @@ bool dispatcherDispatch(Job_t* nextJob);                // dispatch job to ready
 bool dispatcherCreateWorker(Job_t* job);                // create a worker task for the job
 
 void dispatcherDestroyWorker(Job_t* job);               // destroy a worker task for the job
+
+void dispatcherClearRunningJob(void);                   // Set running job to NULL
