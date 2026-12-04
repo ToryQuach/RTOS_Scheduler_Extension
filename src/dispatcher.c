@@ -31,7 +31,10 @@ static void workerTask(void* arg){
 /* --- PUBLIC FUNCTIONS ---*/
 // Constructor and Destructor
 bool dispatcherInit(void){
-    return false;
+    if (runningJob != NULL) return false;
+
+    runningJob = NULL;
+    return true;
 }
 void dispatcherDestroy(void){
     return;   
