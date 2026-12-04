@@ -53,7 +53,7 @@ static void releaseManagerTask(void* arg){
 }
 
 /* --- PUBLIC FUNCTIONS ---*/
-bool EDFReleaseManagerInit(void){
+bool releaseManagerInit(void){
     if (releaseManagerTaskHandle != NULL) return false;
     
     // Initialize release queue;
@@ -67,7 +67,7 @@ bool EDFReleaseManagerInit(void){
 
     return true;
 }
-void EDFReleaseManagerDestroy(void){
+void releaseManagerDestroy(void){
     // Destroy the release queue
     PqDestroy(&releaseQueue);
 

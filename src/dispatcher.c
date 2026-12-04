@@ -17,7 +17,10 @@ static void workerTask(void* arg){
 
     // Execute job
     job->func();
-    
+
+    // Update job remaining execution time
+    job->remainingExecutionTime = 0;
+
     // Update job state to be completed
     job->state = JOB_COMPLETED;
 
@@ -30,14 +33,12 @@ static void workerTask(void* arg){
 
 /* --- PUBLIC FUNCTIONS ---*/
 // Constructor and Destructor
-bool dispatcherInit(void){
-    if (runningJob != NULL) return false;
-
+bool dispatcherInit(void) {
     runningJob = NULL;
     return true;
 }
-void dispatcherDestroy(void){
-    return;   
+void dispatcherDestroy(void) {
+    runningJob = NULL;
 }
 
 // APIs
@@ -84,15 +85,18 @@ bool dispatcherCreateWorker(Job_t* job){
     snprintf(taskName, sizeof(taskName), "EDF_Job_%lu", (unsigned long)job->id);
 
     // Create worker task
-    if (xTaskCreate(workerTask, taskName, WORKER_MEM_SIZE, job, WORKER_PRIORITY, &job->handle) != pdPASS) 
-        return false;
+    if (xTaskCreate(workerTask, taskName, WORKER_MEM_SIZE, job, WORKER_PRIORITY, &job->handle) != pdPASS) return false;
 
     return true;
 }
 void dispatcherDestroyWorker(Job_t* job) {
-    if (job == NULL || job->handle == NULL)
-        return;
+    if (job == NULL || job->handle == NULL) return;
 
+    // Check if running job is the destroying job
+    if (runningJob == job)
+        runningJob = NULL;
+
+    // Destroy job
     vTaskDelete(job->handle);
     job->handle = NULL;
 }

@@ -8,6 +8,7 @@
 #include "freertos/queue.h"
 #include <stdint.h>
 
+
 /* --- GLOBAL VARIABLES ---*/
 static Task_t        taskRegistry[TASK_MAX];                 // Store all of the task registered
 static size_t        taskCount = 0;                          // Task registered count
@@ -36,20 +37,21 @@ static void handleJobReleased(Event_t* event){
     if (PqAddItem(&readyQueue, (Job_t*)event->arg)) return;
 }
 static void handleJobCompleted(Event_t* event){
-
+    Job_t* job = (Job_t*)event->arg;
+    job->handle = NULL;
 }
 static void handleJobBlocked(Event_t* event){
-
+    // TODO
 }
 static void handleJobUnblocked(Event_t* event){
-
+    // TODO
 }
 static void handleTaskRegistryRegistered(Event_t* event){
     // Add task to release queue
     if (dispatcherRegisterTask((Task_t*)event->arg)) return;
 }
 static void handleTaskRemoved(Event_t* event){
-
+    // TODO
 }
 
 // RTOS tasks
@@ -96,39 +98,87 @@ static void schedulerTask(void* arg){
 }
 
 /* --- PUBLIC FUNCTIONS ---*/
-bool schedulerInit(void){
-    if (schedulerTaskHandle != NULL) return false; 
-    
-    if (PqInit(&readyQueue, JOB_MAX, compareAbsoluteDeadline)) return false;
+bool schedulerInit(void)
+{
+    if (schedulerTaskHandle != NULL) return false;
 
-    schedulerQueueHandle = xQueueCreate(SCHEDULER_QUEUE_LENGTH, sizeof(Event_t));
-    if (schedulerQueueHandle == NULL){
+    // 1. Initialize ready queue
+    if (!PqInit(&readyQueue, JOB_MAX, compareAbsoluteDeadline))
+        return false;
+
+    // 2. Initialize dispatcher
+    if (!dispatcherInit()) {
         PqDestroy(&readyQueue);
         return false;
     }
 
-    if (xTaskCreate(schedulerTask, "Scheduler", SCHEDULER_MEM_SIZE, NULL, SCHEDULER_PRIORITY, &schedulerTaskHandle) != pdPASS){
+    // 3. Initialize release manager
+    if (!releaseManagerInit()) {
+        dispatcherDestroy();
         PqDestroy(&readyQueue);
-        
+        return false;
+    }
+
+    // 4. Create scheduler event queue
+    schedulerQueueHandle = xQueueCreate(
+        SCHEDULER_QUEUE_LENGTH,
+        sizeof(Event_t)
+    );
+
+    if (schedulerQueueHandle == NULL) {
+        releaseManagerDestroy();
+        dispatcherDestroy();
+        PqDestroy(&readyQueue);
+        return false;
+    }
+
+    // 5. Create scheduler task
+    if (xTaskCreate(schedulerTask, "Scheduler", SCHEDULER_MEM_SIZE, NULL, SCHEDULER_PRIORITY, &schedulerTaskHandle) != pdPASS) {
+
         vQueueDelete(schedulerQueueHandle);
         schedulerQueueHandle = NULL;
+
+        releaseManagerDestroy();
+        dispatcherDestroy();
+        PqDestroy(&readyQueue);
 
         return false;
     }
 
     return true;
 }
-void schedulerDestroy(void){
+void schedulerDestroy(void)
+{
+    // Stop the scheduler task
+    if (schedulerTaskHandle != NULL) {
+        vTaskDelete(schedulerTaskHandle);
+        schedulerTaskHandle = NULL;
+    }
+
+    // Destroy the event queue
+    if (schedulerQueueHandle != NULL) {
+        vQueueDelete(schedulerQueueHandle);
+        schedulerQueueHandle = NULL;
+    }
+
+    // Destroy the release manager
+    EDFReleaseManagerDestroy();
+
+    // Destroy all worker tasks
+    for (size_t i = 0; i < jobCount; ++i) {
+        dispatcherDestroyWorker(&jobRegistry[i]);
+    }
+
+    // Destroy the dispatcher
+    dispatcherDestroy();
+
     // Destroy the ready queue
     PqDestroy(&readyQueue);
 
-    // Destroy the event queue
-    vQueueDelete(schedulerQueueHandle);
-    schedulerQueueHandle = NULL;
-
-    // Delete the task 
-    vTaskDelete(schedulerTaskHandle);
-    schedulerTaskHandle = NULL;
+    // Reset registries
+    taskCount = 0;
+    jobCount = 0;
+    nextJobId = 0;
 }
 bool schedulerAddTask(uint32_t id, uint32_t period_ms, uint32_t relativeDeadline_ms, uint32_t executionTime_ms, uint32_t intialDelay_ms, jobFunc callback){
     if (period_ms == 0 || relativeDeadline_ms == 0 || executionTime_ms == 0 || callback == NULL) return false;
