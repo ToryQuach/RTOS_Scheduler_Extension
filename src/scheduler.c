@@ -7,6 +7,7 @@
 #include "freertos/task.h"
 #include "freertos/queue.h"
 #include <stdint.h>
+#include <string.h>
 
 
 /* --- GLOBAL VARIABLES ---*/
@@ -29,7 +30,21 @@ static bool compareAbsoluteDeadline(void* job1, void* job2){
 }
 
 // Helper functions
+static bool arrayDeleteItem(void* arr, size_t itemSize, size_t index, size_t* arrCount){
+    if (arr == NULL || arrCount == NULL || itemSize == 0 || index >= *arrCount) return false;
 
+    // Swap the position of the item being deleted with the last item
+    size_t lastIndex = *arrCount - 1;
+    if (index != lastIndex){
+        unsigned char* bytes = (unsigned char*) arr;
+        void* dst = bytes + (index * itemSize);
+        void* src = bytes + (lastIndex * itemSize);
+        memcpy(dst, src, itemSize);
+    }
+
+    --(*arrCount);
+    return true;
+}
 
 // Event handler
 static void handleJobReleased(Event_t* event){
