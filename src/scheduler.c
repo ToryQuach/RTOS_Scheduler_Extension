@@ -53,7 +53,16 @@ static void handleJobReleased(Event_t* event){
 }
 static void handleJobCompleted(Event_t* event){
     Job_t* job = (Job_t*)event->arg;
+    if (job == NULL) return;
+
     job->handle = NULL;
+
+    for (size_t i = 0; i < jobCount; ++i){
+        if (jobRegistry[i].id != job->id) continue;
+
+        arrayDeleteItem(jobRegistry, sizeof(Job_t), i, &jobCount);
+        break;
+    }
 }
 static void handleJobBlocked(Event_t* event){
     // TODO
