@@ -1,5 +1,11 @@
 # Building a task scheduling system on top of RTOS
 
+# How to use? / APIs
+- `schedulerInit() // Initialize the sheduler`
+- `schedulerDestroy() // Destroy the scheduler`
+- `schedulerAddTask() // Register a new periodic task (task)`
+- `schedulerAddJob() // Register a new aperiodic task (job)`
+
 ## Implementation plan:
 - The base scheduling system
 - Earliest Deadline First   (EDF)
